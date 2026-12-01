@@ -20,6 +20,71 @@ def extract_pages_as_document(pdf_path, page_indices, source_name, description, 
     )
 
 
+# Patiala hostel fee grid, transcribed from the table in "TUITION FEE AND OTHER DUES.pdf" (page 3).
+# PDF text extraction loses the column alignment, so the fees are restated here by room type.
+_FEE_COLUMNS = [
+    "Single seater (1S) Non-AC, common washroom",
+    "Single seater (1S) AC, common washroom",
+    "Single seater (1S) AC, attached toilet (shared)",
+    "Single seater (1S) AC, attached toilet",
+    "Double sharing (2S) Non-AC, common washroom",
+    "Double sharing (2S) AC, common washroom",
+    "Double sharing (2S) AC, attached toilet (shared)",
+    "Double sharing (2S) AC, attached toilet shared by 2 rooms",
+    "Triple sharing (3S) Non-AC, common washroom",
+    "Triple sharing (3S) AC, common washroom",
+    "Four sharing (4S) Non-AC, common washroom",
+    "Four sharing (4S) AC, common washroom",
+]
+_HOSTEL_FEES = {  # hostel -> {column index (0-based): fee per semester}
+    "Hostel-A (Agira Hall)": {7: 61500},
+    "Hostel-B (Amritam Hall)": {1: 60000, 5: 57000},
+    "Hostel-C (Prithvi Hall)": {5: 57000, 9: 50500},
+    "Hostel-E (Vasudha Hall, girls)": {1: 60000, 5: 57000, 9: 50500, 11: 45600},
+    "Hostel-G (Vasudha Hall, girls)": {1: 60000, 9: 50500, 11: 45600},
+    "Hostel-H (Vyan Hall)": {4: 45500, 5: 57000, 8: 39500, 9: 50500, 10: 34600, 11: 45600},
+    "Hostel-I (Ira Hall, girls)": {0: 51000, 1: 60000, 5: 57000, 8: 39500, 9: 50500},
+    "Hostel-J (Tejas Hall)": {0: 51000, 1: 60000, 4: 45500, 5: 57000, 8: 39500, 10: 34600},
+    "Hostel-K (Ambaram Hall)": {4: 45500, 5: 57000},
+    "Hostel-L (Viyat Hall)": {5: 57000},
+    "Hostel-M/Extension (Anantam Hall)": {2: 68500, 3: 78500, 6: 65000, 7: 61500},
+    "Hostel-N": {2: 68500, 3: 78500, 7: 61500},
+    "Hostel-O (Vyom Hall)": {7: 61500},
+    "Hostel-PG I & II": {5: 57000, 7: 61500},
+    "Hostel-Q": {7: 61500},
+    "Hostel-D (Neeram Hall)": {7: 61500},
+    "Hostel-FRG/FRF": {8: 39500, 9: 50500},
+}
+
+
+def _hostel_fee_documents():
+    meta = {"source": "TUITION FEE AND OTHER DUES", "type": "hostel_fee_by_room_type"}
+    mess = "Mess fee: Rs 26,900 per semester for Patiala campus (mandatory, in addition to hostel fee)."
+
+    by_room = ["HOSTEL FEE BY ROOM TYPE - PATIALA CAMPUS (per semester, excluding mess fee). "
+               "For each room type: which hostels offer it and the hostel fee."]
+    for i, col in enumerate(_FEE_COLUMNS):
+        offers = [f"- {h}: Rs {f[i]:,}" for h, f in _HOSTEL_FEES.items() if i in f]
+        if not offers:
+            offers = ["- No hostel at the Patiala campus lists a fee for this room type."]
+        by_room.append(col + ":@" + "@".join(offers))
+    by_room.append(mess)
+
+    by_hostel = ["HOSTEL FEE BY HOSTEL - PATIALA CAMPUS (per semester, excluding mess fee). "
+                 "Room types and fees offered in each hostel."]
+    for h, fees in _HOSTEL_FEES.items():
+        lines = [f"- {_FEE_COLUMNS[i]}: Rs {fees[i]:,}" for i in sorted(fees)]
+        by_hostel.append(h + ":@" + "@".join(lines))
+    by_hostel.append(mess)
+
+    sep = "@@"
+    return [
+        Document(text=sep.join(by_room).replace("@", "\n"), metadata={**meta, "description": "Patiala hostel fees grouped by room type"}),
+        Document(text=sep.join(by_hostel).replace("@", "\n"), metadata={**meta, "type": "hostel_fee_by_hostel",
+                                                    "description": "Patiala hostel fees grouped by hostel"}),
+    ]
+
+
 def get_table_documents(pdf_dir):
     docs = []
 
@@ -273,6 +338,9 @@ Other hostel discipline rules:
             "description": "Hostel entry timings, curfew, attendance, and discipline rules"
         }
     ))
+
+    # 9D. CLEAN HOSTEL FEE GRID (room type x hostel)
+    docs.extend(_hostel_fee_documents())
 
     # 10. REFUND POLICY
     docs.append(extract_pages_as_document(
