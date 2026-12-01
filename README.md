@@ -14,7 +14,6 @@ scholarships, admissions, and campus life — strictly from official institute d
   name/fee mappings, refund policy, hostel rules and timings, etc.).
 - `app.py` is a Streamlit chat UI that queries the index and answers using Google Gemini,
   citing the source document for every answer.
-- `query.py` is a command-line alternative for quick testing (uses Groq instead of Gemini).
 
 ## Setup
 
@@ -27,7 +26,6 @@ scholarships, admissions, and campus life — strictly from official institute d
 2. Copy `.env.example` to `.env` and fill in your API keys:
    ```
    GEMINI_API_KEY=your_key_here
-   GROQ_API_KEY=your_key_here
    ```
 3. Build the index (run once, and again whenever `pdfs/` or `inject_tables.py` changes):
    ```

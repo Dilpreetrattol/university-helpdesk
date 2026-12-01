@@ -13,7 +13,17 @@ from llama_index.core.llms import CustomLLM, CompletionResponse, LLMMetadata
 from llama_index.core.llms.callbacks import llm_completion_callback
 from typing import Any, Generator
 
-GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
+def _get_api_key():
+    key = os.getenv("GEMINI_API_KEY")
+    if key:
+        return key
+    try:
+        return st.secrets.get("GEMINI_API_KEY")  # Streamlit Cloud secrets
+    except Exception:
+        return None
+
+
+GEMINI_API_KEY = _get_api_key()
 STORAGE_DIR = "./storage"
 
 SUGGESTED_TOPICS = [
@@ -28,6 +38,13 @@ SUGGESTED_TOPICS = [
 class GeminiLLM(CustomLLM):
     model_name: str = "gemini-3.5-flash-lite"
     api_key: str = ""
+    _client: Any = None
+
+    def _get_client(self):
+        # Reuse one client instead of building a new one on every call
+        if self._client is None:
+            self._client = google_genai.Client(api_key=self.api_key)
+        return self._client
 
     @property
     def metadata(self) -> LLMMetadata:
@@ -35,8 +52,7 @@ class GeminiLLM(CustomLLM):
 
     @llm_completion_callback()
     def complete(self, prompt: str, **kwargs: Any) -> CompletionResponse:
-        client = google_genai.Client(api_key=self.api_key)
-        response = client.models.generate_content(
+        response = self._get_client().models.generate_content(
             model=self.model_name,
             contents=prompt
         )
@@ -106,6 +122,10 @@ def query_with_retry(query_engine, query, retrieval_text=None, max_retries=3):
     return None
 
 
+def is_followup(prompt):
+    return any(prompt.lower().startswith(t) for t in FOLLOWUP_TRIGGERS)
+
+
 def build_query_with_history(prompt, messages):
     """Attach recent conversation turns as context, expanding vague follow-ups."""
     recent = messages[:-1][-4:]
@@ -118,8 +138,7 @@ def build_query_with_history(prompt, messages):
     if not conversation_history:
         return prompt
 
-    is_followup = any(prompt.lower().startswith(t) for t in FOLLOWUP_TRIGGERS)
-    if is_followup:
+    if is_followup(prompt):
         return (
             f"{prompt}\n\n"
             f"[Conversation so far:\n{conversation_history}]\n\n"
@@ -209,7 +228,7 @@ if prompt:
             # Embed only the question (plus the previous user turn for vague follow-ups),
             # so earlier answers don't pull retrieval toward the old topic.
             retrieval_text = prompt
-            if any(prompt.lower().startswith(t) for t in FOLLOWUP_TRIGGERS):
+            if is_followup(prompt):
                 prev_user = [m["content"] for m in st.session_state.messages[:-1] if m["role"] == "user"]
                 if prev_user:
                     retrieval_text = f"{prev_user[-1]} {prompt}"

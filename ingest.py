@@ -6,39 +6,12 @@ load_dotenv()
 from llama_index.core import Settings, VectorStoreIndex, SimpleDirectoryReader, StorageContext
 from llama_index.core.node_parser import SentenceSplitter
 from llama_index.embeddings.huggingface import HuggingFaceEmbedding
-from google import genai as google_genai
-from llama_index.core.llms import CustomLLM, CompletionResponse, LLMMetadata
-from llama_index.core.llms.callbacks import llm_completion_callback
-from typing import Any, Generator
 
-GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
 PDF_DIR = "./pdfs"
 STORAGE_DIR = "./storage"
 
-class GeminiLLM(CustomLLM):
-    model_name: str = "gemini-3.5-flash-lite"
-    api_key: str = ""
-
-    @property
-    def metadata(self) -> LLMMetadata:
-        return LLMMetadata(model_name=self.model_name, num_output=2048)
-
-    @llm_completion_callback()
-    def complete(self, prompt: str, **kwargs: Any) -> CompletionResponse:
-        client = google_genai.Client(api_key=self.api_key)
-        response = client.models.generate_content(
-            model=self.model_name,
-            contents=prompt
-        )
-        return CompletionResponse(text=response.text)
-
-    @llm_completion_callback()
-    def stream_complete(self, prompt: str, **kwargs: Any) -> Generator:
-        raise NotImplementedError("Streaming not implemented")
-
 embed_model = HuggingFaceEmbedding(model_name="sentence-transformers/all-MiniLM-L6-v2")
-llm = GeminiLLM(api_key=GEMINI_API_KEY)
-Settings.llm = llm
+Settings.llm = None  # ingestion only embeds; no LLM needed
 Settings.embed_model = embed_model
 
 print("Loading PDFs...")
