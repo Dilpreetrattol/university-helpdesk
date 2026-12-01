@@ -1,5 +1,7 @@
 # TIET Fresher Help Desk
 
+**Live app:** https://university-appdesk-kz5n7sabqkzaj8sjg3wemo.streamlit.app/
+
 A Retrieval-Augmented Generation (RAG) chatbot that answers first-year student questions
 about Thapar Institute of Engineering and Technology (TIET), Patiala — hostels, fees,
 scholarships, admissions, and campus life — strictly from official institute documents.
